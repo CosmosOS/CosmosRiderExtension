@@ -8,6 +8,7 @@ import com.cosmosos.rider.util.ProjectProperties
 import com.cosmosos.rider.util.QemuChoices
 import com.cosmosos.rider.util.QemuConfig
 import com.cosmosos.rider.util.QemuOptions
+import com.cosmosos.rider.util.TargetFrameworks
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.ComboBox
@@ -79,7 +80,7 @@ class PropertiesDialog(
 
     // General
     private val targetFrameworkCombo = ChoiceCombo().apply {
-        setChoices(listOf(Choice("net10.0", ".NET 10")), props.targetFramework)
+        setChoices(TargetFrameworks.choicesFor(props.targetFramework), props.targetFramework)
     }
     private val targetArchCombo = ChoiceCombo().apply {
         setChoices(listOf(Choice("x64", "x64 (Intel/AMD 64-bit)"), Choice("arm64", "ARM64")), props.targetArch)

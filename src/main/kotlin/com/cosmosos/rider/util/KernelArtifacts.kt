@@ -18,13 +18,14 @@ object KernelArtifacts {
     // Resolves the kernel ELF. Cosmos.Sdk routes outputs to a repo-level
     // artifacts directory (<root>/artifacts/bin/<proj>/debug_linux-<arch>/),
     // but older project layouts still drop the binary under
-    // <projectDir>/bin/Debug/net10.0/linux-<arch>/. Modern path first.
+    // <projectDir>/bin/Debug/<tfm>/linux-<arch>/, one folder per target
+    // framework built (net10.0, net11.0). Modern path first, then the legacy
+    // folders, the one written last first.
     fun resolveKernelElf(rootDir: String?, projectDir: String, projectName: String, arch: String): File? {
-        val candidates = listOfNotNull(
+        val candidates = (listOfNotNull(
             rootDir?.let { File(it, "artifacts/bin/$projectName/debug_linux-$arch") },
-            File(projectDir, "artifacts/bin/$projectName/debug_linux-$arch"),
-            File(projectDir, "bin/Debug/net10.0/linux-$arch")
-        ).distinct()
+            File(projectDir, "artifacts/bin/$projectName/debug_linux-$arch")
+        ) + legacyOutputDirs(projectDir, arch)).distinct()
 
         for (dir in candidates) {
             if (!dir.isDirectory) continue
@@ -35,6 +36,14 @@ object KernelArtifacts {
         }
         return null
     }
+
+    // <projectDir>/bin/Debug/<tfm>/linux-<arch>/ for every target framework built, the one written last first.
+    private fun legacyOutputDirs(projectDir: String, arch: String): List<File> =
+        File(projectDir, "bin/Debug").listFiles()
+            ?.map { File(it, "linux-$arch") }
+            ?.filter { it.isDirectory }
+            ?.sortedByDescending { it.lastModified() }
+            .orEmpty()
 }
 
 object PortUtil {

@@ -73,6 +73,19 @@ data class Choice(val value: String, val label: String, val supported: Boolean =
     override fun toString() = label
 }
 
+object TargetFrameworks {
+    // The .NET versions a Cosmos kernel can target, as the project file names them.
+    val choices = listOf(
+        Choice("net10.0", ".NET 10"),
+        Choice("net11.0", ".NET 11")
+    )
+
+    // The choices with the project's own target framework among them: one outside
+    // the list is shown as it is, so saving the dialog leaves it unchanged.
+    fun choicesFor(current: String) =
+        if (current.isEmpty() || choices.any { it.value == current }) choices else choices + Choice(current, current)
+}
+
 object QemuChoices {
     val memorySizes = listOf(
         Choice("256M", "256 MB"),

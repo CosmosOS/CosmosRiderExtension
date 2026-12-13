@@ -11,8 +11,10 @@ import com.cosmosos.rider.kernelviews.PageTypes
 import com.cosmosos.rider.testing.JUnitCase
 import com.cosmosos.rider.testing.JUnitParser
 import com.cosmosos.rider.util.DiskConfig
+import com.cosmosos.rider.util.KernelArtifacts
 import com.cosmosos.rider.util.ProjectConfig
 import com.cosmosos.rider.util.QemuOptions
+import com.cosmosos.rider.util.TargetFrameworks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -144,5 +146,28 @@ class ParsersTest {
         assertEquals(listOf(1, 0, 0x5d, 0xc0, 1, 0, 0, 0, 2, 0), QmpClient.parseMonitorHexDump(dump, 10).map { it.toInt() and 0xff })
         assertEquals("1.5 KiB", KernelSnapshots.formatBytes(1536))
         assertEquals("0xffffffff80034cb0", KernelSnapshots.formatHex(-0x7ffcb350L))
+    }
+
+    @Test
+    fun legacyElfOfTheFrameworkBuiltLastWins() {
+        val project = tmp.newFolder("MyKernel")
+        val net10 = File(project, "bin/Debug/net10.0/linux-x64").apply { mkdirs() }
+        val net11 = File(project, "bin/Debug/net11.0/linux-x64").apply { mkdirs() }
+        File(net10, "MyKernel.elf").writeText("")
+        File(net11, "MyKernel.elf").writeText("")
+        val now = System.currentTimeMillis()
+        net10.setLastModified(now - 600_000)
+        net11.setLastModified(now)
+        assertEquals(File(net11, "MyKernel.elf"), KernelArtifacts.resolveKernelElf(null, project.path, "MyKernel", "x64"))
+
+        net10.setLastModified(now + 600_000)
+        assertEquals(File(net10, "MyKernel.elf"), KernelArtifacts.resolveKernelElf(null, project.path, "MyKernel", "x64"))
+        assertNull(KernelArtifacts.resolveKernelElf(null, project.path, "MyKernel", "arm64"))
+    }
+
+    @Test
+    fun frameworkOutsideTheListIsKept() {
+        assertEquals(listOf("net10.0", "net11.0"), TargetFrameworks.choicesFor("net11.0").map { it.value })
+        assertEquals(listOf("net10.0", "net11.0", "net12.0"), TargetFrameworks.choicesFor("net12.0").map { it.value })
     }
 }

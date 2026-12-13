@@ -4,6 +4,7 @@ import com.cosmosos.rider.util.KernelLanguage
 import com.cosmosos.rider.util.KernelProject
 import com.cosmosos.rider.util.KernelTemplates
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,6 +54,30 @@ class KernelLanguageTest {
     }
 
     // Real output of dotnet new list cosmos-kernel, trailing spaces trimmed.
+    @Test
+    fun acceptsFrameworkReadsTheTemplateHelp() {
+        // The end of dotnet new cosmos-kernel-csharp --help, templates with and without the option.
+        val withFramework = """
+            Template options:
+              -f, --framework <choice>  The .NET the kernel targets.
+                                        Type: choice
+                                          net11.0  .NET 11
+                                          net10.0  .NET 10
+                                        Default: net11.0
+        """.trimIndent()
+        val withoutFramework = """
+              --type <project>        Specifies the template type to instantiate.
+
+            Template options:
+               (No options)
+        """.trimIndent()
+        assertTrue(KernelTemplates.acceptsFramework(withFramework))
+        assertTrue(KernelTemplates.acceptsFramework(withFramework.replace("\n", "\r\n")))
+        assertFalse(KernelTemplates.acceptsFramework(withoutFramework))
+        assertFalse(KernelTemplates.acceptsFramework("  --frameworks <list>"))
+        assertFalse(KernelTemplates.acceptsFramework(null))
+    }
+
     companion object {
         // With the templates of CosmosOS/Cosmos#3311 installed.
         private val SPLIT_TEMPLATES = """
