@@ -6,6 +6,7 @@ import com.cosmosos.rider.util.KernelLanguage
 import com.cosmosos.rider.util.KernelTemplates
 import com.cosmosos.rider.util.PlatformUtil
 import com.cosmosos.rider.util.ProjectConfig
+import com.cosmosos.rider.util.TargetFrameworks
 import com.intellij.ide.impl.ProjectUtil
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
@@ -125,6 +126,30 @@ class NewProjectAction : DumbAwareAction() {
             return
         }
 
+        // The .NET version, when the installed templates take one: those from
+        // before .NET 11 support create net10.0 kernels and take no option.
+        val acceptsFramework = ProgressManager.getInstance().runProcessWithProgressSynchronously(
+            ThrowableComputable<Boolean, RuntimeException> {
+                KernelTemplates.acceptsFramework(PlatformUtil.execCommand("dotnet new $template --help", timeoutMs = 30000))
+            },
+            "Checking Cosmos templates", true, project
+        )
+        val framework = if (acceptsFramework) {
+            val frameworks = TargetFrameworks.choices.reversed()
+            val frameworkChoice = Messages.showDialog(
+                project,
+                "Select the .NET version the kernel targets:\n\n.NET 11 needs the .NET 11 SDK; .NET 10 builds with the .NET 10 or 11 SDK.",
+                ".NET Version",
+                frameworks.map { it.label }.toTypedArray(),
+                0,
+                Messages.getQuestionIcon()
+            )
+            if (frameworkChoice < 0) return
+            frameworks[frameworkChoice].value
+        } else {
+            null
+        }
+
         val archOptions = arrayOf("x64 — Intel/AMD 64-bit", "arm64 — ARM 64-bit")
         val archChoice = Messages.showDialog(
             project,
@@ -167,7 +192,7 @@ class NewProjectAction : DumbAwareAction() {
 
         val result = ProgressManager.getInstance().runProcessWithProgressSynchronously(
             ThrowableComputable<Pair<Int, String>, RuntimeException> {
-                createProject(projectPath, projectName, template, createInCurrentDir)
+                createProject(projectPath, projectName, template, framework, createInCurrentDir)
             },
             "Creating Cosmos kernel project", false, project
         )
@@ -196,12 +221,13 @@ class NewProjectAction : DumbAwareAction() {
         }
     }
 
-    private fun createProject(projectPath: String, projectName: String, template: String, inCurrentDir: Boolean): Pair<Int, String> {
+    private fun createProject(projectPath: String, projectName: String, template: String, framework: String?, inCurrentDir: Boolean): Pair<Int, String> {
         return try {
             File(projectPath).mkdirs()
             // -o . keeps the files in the chosen folder instead of a subfolder.
             val args = mutableListOf(PlatformUtil.findCommand("dotnet") ?: "dotnet", "new", template, "-n", projectName)
             if (inCurrentDir) args += listOf("-o", ".")
+            if (framework != null) args += listOf(KernelTemplates.FRAMEWORK_OPTION, framework)
             args += "--force"
             val process = ProcessBuilder(args)
                 .directory(File(projectPath))

@@ -29,6 +29,18 @@ object KernelTemplates {
 
     private val shortName = Regex("""(?<=^|\s)cosmos-kernel(-[a-z]+)?(?=\s|$)""")
 
+    // The template option that picks the .NET version the kernel targets.
+    const val FRAMEWORK_OPTION = "--framework"
+
+    private val frameworkOption = Regex("""(?<=^|\s)--framework(?=\s|$)""", RegexOption.MULTILINE)
+
+    /**
+     * Whether a kernel template takes [FRAMEWORK_OPTION], read from the output
+     * of `dotnet new <template> --help`. The templates from before .NET 11
+     * support take no such option and create net10.0 kernels.
+     */
+    fun acceptsFramework(helpOutput: String?): Boolean = frameworkOption.containsMatchIn(helpOutput.orEmpty())
+
     /**
      * The short names of the kernel templates in the output of
      * `dotnet new list cosmos-kernel`. Only the table is read: the lines

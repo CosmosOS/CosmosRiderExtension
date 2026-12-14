@@ -12,13 +12,13 @@ Available from the **Cosmos** menu, the **Cosmos** tool window and the Run/Debug
 - Live kernel diagnostics while debugging: threads, GC and memory (with a page map)
 - Edit project properties: kernel features, QEMU machine, devices (network card, keyboard, mouse, audio), disks and port forwards
 - Run the Cosmos kernel test suites (in the Cosmos repository)
-- Check and install the toolchain (.NET 10 SDK, Cosmos CLI, QEMU, GDB)
+- Check and install the toolchain (.NET SDK, Cosmos CLI, QEMU, GDB)
 - Clean build outputs
 
 ## Requirements
 
 - JetBrains Rider 2025.3+
-- [.NET SDK 10.0](https://dotnet.microsoft.com/download)+
+- [.NET SDK](https://dotnet.microsoft.com/download) 10 or 11: a kernel targets net10.0 or net11.0, chosen in the kernel properties
 - [Cosmos.Tools](https://www.nuget.org/packages/Cosmos.Tools) CLI, QEMU, and GDB (`gdb-multiarch` for ARM64)
 
 Missing tools can be installed from the plugin.
