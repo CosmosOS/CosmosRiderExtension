@@ -1,8 +1,12 @@
 package com.cosmosos.rider.services
 
+import com.cosmosos.rider.run.CosmosRunConfiguration
+import com.cosmosos.rider.run.CosmosRunConfigurationType
 import com.cosmosos.rider.util.KernelProject
 import com.cosmosos.rider.util.PlatformUtil
 import com.cosmosos.rider.util.ProjectConfig
+import com.intellij.execution.RunManager
+import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.project.Project
 import com.intellij.util.messages.Topic
@@ -41,7 +45,7 @@ class CosmosProjectService(private val project: Project) {
     @Volatile
     private var cachedProjectFile: Pair<Long, String>? = null
 
-    private fun findKernelProject(): String? {
+    private fun findFirstKernel(): String? {
         cachedProjectFile?.let { (at, path) ->
             if (System.currentTimeMillis() - at < SCAN_TTL_MS) return path.ifEmpty { null }
         }
@@ -51,14 +55,41 @@ class CosmosProjectService(private val project: Project) {
         return found
     }
 
-    fun isCosmosProject(): Boolean = findKernelProject() != null
+    fun isCosmosProject(): Boolean = findFirstKernel() != null
 
+    /**
+     * The Cosmos Kernel run configuration the Cosmos menu and tool window
+     * follow: the one selected in the toolbar, else the first one there is.
+     */
+    fun currentRunConfiguration(): RunnerAndConfigurationSettings? {
+        val runManager = RunManager.getInstance(project)
+        val selected = runManager.selectedConfiguration
+        if (selected?.configuration is CosmosRunConfiguration) return selected
+        return runManager.getConfigurationSettingsList(CosmosRunConfigurationType.getInstance()).firstOrNull()
+    }
+
+    /**
+     * The kernel the Cosmos menu and tool window act on: the one the current
+     * run configuration names, else the first one found. Null when the named
+     * kernel is gone, rather than another kernel in its place.
+     */
     fun getProjectInfo(): ProjectInfo? {
-        val projectFile = File(findKernelProject() ?: return null)
+        val choice = (currentRunConfiguration()?.configuration as? CosmosRunConfiguration)?.kernel
+        if (choice == null || choice.isFirstFound) return getFirstProjectInfo()
+        return choice.projectFile()?.let(::projectInfo)
+    }
+
+    /** The first kernel found under the open solution or folder. */
+    fun getFirstProjectInfo(): ProjectInfo? {
+        val projectFile = File(findFirstKernel() ?: return null)
         if (!projectFile.isFile) {
             cachedProjectFile = null
             return null
         }
+        return projectInfo(projectFile)
+    }
+
+    fun projectInfo(projectFile: File): ProjectInfo {
         val projectDir = projectFile.parent
         return ProjectInfo(
             name = projectFile.nameWithoutExtension,

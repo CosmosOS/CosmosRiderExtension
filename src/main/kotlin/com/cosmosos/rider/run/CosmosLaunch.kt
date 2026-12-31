@@ -2,7 +2,6 @@ package com.cosmosos.rider.run
 
 import com.cosmosos.rider.services.CosmosProjectService
 import com.cosmosos.rider.util.KernelArtifacts
-import com.cosmosos.rider.util.KernelProject
 import com.cosmosos.rider.util.PlatformUtil
 import com.cosmosos.rider.util.ProjectConfig
 import com.cosmosos.rider.util.ProjectProperties
@@ -37,19 +36,12 @@ data class CosmosLaunchSpec(
 object CosmosLaunch {
 
     fun resolveTargetOrNull(project: Project, config: CosmosRunConfiguration): KernelTarget? {
-        if (config.projectDir.isNotEmpty() && config.kernelName.isNotEmpty()) {
-            val projectFile = KernelProject.named(File(config.projectDir), config.kernelName)
-            if (projectFile != null) {
-                return KernelTarget(
-                    name = config.kernelName,
-                    projectFile = projectFile.absolutePath,
-                    projectDir = config.projectDir,
-                    arch = config.arch.ifEmpty { "x64" },
-                    rootDir = project.basePath
-                )
-            }
-        }
-        val info = CosmosProjectService.getInstance(project).getProjectInfo() ?: return null
+        val service = CosmosProjectService.getInstance(project)
+        val info = if (config.kernel.isFirstFound) {
+            service.getFirstProjectInfo()
+        } else {
+            config.kernel.projectFile()?.let(service::projectInfo)
+        } ?: return null
         return KernelTarget(
             name = info.name,
             projectFile = info.projectFile,
@@ -60,7 +52,14 @@ object CosmosLaunch {
     }
 
     fun resolveTarget(project: Project, config: CosmosRunConfiguration): KernelTarget =
-        resolveTargetOrNull(project, config) ?: throw ExecutionException("No Cosmos project found")
+        resolveTargetOrNull(project, config) ?: throw ExecutionException(notFoundMessage(config))
+
+    /** Why [config], or the open project when it is null, has no kernel. */
+    fun notFoundMessage(config: CosmosRunConfiguration?): String {
+        val kernel = config?.kernel
+        if (kernel == null || kernel.isFirstFound) return "No Cosmos project found"
+        return "Kernel ${kernel.kernelName} not found in ${kernel.projectDir}. Choose another one in the '${config.name}' run configuration."
+    }
 
     fun findIso(target: KernelTarget): File {
         if (!KernelArtifacts.outputDirExists(target.projectDir, target.arch)) {

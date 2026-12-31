@@ -1,5 +1,6 @@
 package com.cosmosos.rider.actions
 
+import com.cosmosos.rider.run.CosmosLaunch
 import com.cosmosos.rider.run.CosmosRunConfiguration
 import com.cosmosos.rider.run.CosmosRunConfigurationType
 import com.cosmosos.rider.services.CosmosProcessService
@@ -25,8 +26,12 @@ import com.intellij.openapi.util.SystemInfo
 object CosmosCommands {
 
     fun projectInfoOrError(project: Project, title: String): ProjectInfo? {
-        val info = CosmosProjectService.getInstance(project).getProjectInfo()
-        if (info == null) Messages.showErrorDialog(project, "No Cosmos project found", title)
+        val service = CosmosProjectService.getInstance(project)
+        val info = service.getProjectInfo()
+        if (info == null) {
+            val config = service.currentRunConfiguration()?.configuration as? CosmosRunConfiguration
+            Messages.showErrorDialog(project, CosmosLaunch.notFoundMessage(config), title)
+        }
         return info
     }
 
@@ -69,11 +74,9 @@ object CosmosCommands {
     // The run configuration Run/Debug use for the open project, created on
     // first need (the counterpart of VS Code's launch.json entry).
     fun kernelRunConfiguration(project: Project, select: Boolean = false): RunnerAndConfigurationSettings {
-        val runManager = RunManager.getInstance(project)
-        val existing = runManager.getConfigurationSettingsList(CosmosRunConfigurationType.getInstance())
-            .firstOrNull { (it.configuration as? CosmosRunConfiguration)?.projectDir.isNullOrEmpty() }
-        if (existing != null) return existing
+        CosmosProjectService.getInstance(project).currentRunConfiguration()?.let { return it }
 
+        val runManager = RunManager.getInstance(project)
         val settings = runManager.createConfiguration("Cosmos Kernel", CosmosRunConfigurationType.getInstance().factory)
         runManager.addConfiguration(settings)
         if (select || runManager.selectedConfiguration == null) runManager.selectedConfiguration = settings
@@ -87,7 +90,8 @@ object CosmosCommands {
     fun launch(project: Project, executor: Executor) {
         val title = if (executor.id == DefaultDebugExecutor.EXECUTOR_ID) "Debug" else "Run"
         val info = projectInfoOrError(project, "$title Error") ?: return
-        val arch = info.arch
+        val settings = kernelRunConfiguration(project)
+        val arch = (settings.configuration as CosmosRunConfiguration).arch.ifEmpty { info.arch }
 
         if (!KernelArtifacts.outputDirExists(info.projectDir, arch)) {
             if (Messages.showYesNoDialog(project, "No build found for $arch. Build first?", "Build Required", Messages.getWarningIcon()) == Messages.YES) {
@@ -114,7 +118,7 @@ object CosmosCommands {
             return
         }
 
-        ProgramRunnerUtil.executeConfiguration(kernelRunConfiguration(project), executor)
+        ProgramRunnerUtil.executeConfiguration(settings, executor)
     }
 
     /**
