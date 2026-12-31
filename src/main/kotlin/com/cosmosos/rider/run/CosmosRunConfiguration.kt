@@ -1,6 +1,9 @@
 package com.cosmosos.rider.run
 
 import com.cosmosos.rider.CosmosIcons
+import com.cosmosos.rider.services.CosmosProjectService
+import com.cosmosos.rider.util.KernelChoice
+import com.cosmosos.rider.util.KernelProject
 import com.intellij.execution.Executor
 import com.intellij.execution.configurations.ConfigurationFactory
 import com.intellij.execution.configurations.ConfigurationTypeBase
@@ -18,6 +21,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.ui.SimpleListCellRenderer
 import com.intellij.ui.dsl.builder.panel
+import java.io.File
+import javax.swing.DefaultComboBoxModel
 import javax.swing.JComponent
 
 class CosmosRunConfigurationType : ConfigurationTypeBase(
@@ -54,8 +59,7 @@ class CosmosRunConfigurationOptions : RunConfigurationOptions() {
     // Empty means "the project's configured architecture".
     private val archProperty: StoredProperty<String?> = string("").provideDelegate(this, "arch")
 
-    // Set together to target a kernel other than the open project's (the
-    // Tests tab uses them to debug a test kernel).
+    // Set together to name the kernel; empty means the first one found.
     private val projectDirProperty: StoredProperty<String?> = string("").provideDelegate(this, "projectDir")
     private val kernelNameProperty: StoredProperty<String?> = string("").provideDelegate(this, "kernelName")
 
@@ -88,48 +92,62 @@ class CosmosRunConfiguration(project: Project, factory: ConfigurationFactory, na
             options.arch = value
         }
 
-    var projectDir: String
-        get() = options.projectDir
+    var kernel: KernelChoice
+        get() = KernelChoice(options.projectDir, options.kernelName)
         set(value) {
-            options.projectDir = value
-        }
-
-    var kernelName: String
-        get() = options.kernelName
-        set(value) {
-            options.kernelName = value
+            options.projectDir = value.projectDir
+            options.kernelName = value.kernelName
         }
 
     override fun resolveKernelTarget(project: Project): KernelTarget = CosmosLaunch.resolveTarget(project, this)
 
-    override fun getConfigurationEditor(): SettingsEditor<out RunConfiguration> = CosmosRunConfigurationEditor()
+    override fun getConfigurationEditor(): SettingsEditor<out RunConfiguration> = CosmosRunConfigurationEditor(project)
 
     override fun checkConfiguration() {
         if (arch.isNotEmpty() && arch != "x64" && arch != "arm64") {
             throw RuntimeConfigurationError("Unknown architecture '$arch'")
         }
         CosmosLaunch.resolveTargetOrNull(project, this)
-            ?: throw RuntimeConfigurationError("No Cosmos kernel project found")
+            ?: throw RuntimeConfigurationError(CosmosLaunch.notFoundMessage(this))
     }
 
     override fun getState(executor: Executor, environment: ExecutionEnvironment): RunProfileState =
         CosmosRunState(environment, this)
 }
 
-class CosmosRunConfigurationEditor : SettingsEditor<CosmosRunConfiguration>() {
+class CosmosRunConfigurationEditor(private val project: Project) : SettingsEditor<CosmosRunConfiguration>() {
+    private val firstFound = CosmosProjectService.getInstance(project).getFirstProjectInfo()?.name
+    private val kernelCombo = ComboBox<KernelChoice>().apply {
+        renderer = SimpleListCellRenderer.create("", ::describe)
+    }
     private val archCombo = ComboBox(arrayOf("", "x64", "arm64")).apply {
         renderer = SimpleListCellRenderer.create("Project default") { it.ifEmpty { "Project default" } }
     }
 
+    private fun describe(kernel: KernelChoice): String {
+        if (kernel.isFirstFound) return if (firstFound == null) "First found" else "First found ($firstFound)"
+        val root = project.basePath?.let(::File)
+        val dir = root?.let { File(kernel.projectDir).relativeToOrNull(it) }?.invariantSeparatorsPath ?: kernel.projectDir
+        return if (dir.isEmpty()) kernel.kernelName else "${kernel.kernelName} ($dir)"
+    }
+
     override fun resetEditorFrom(configuration: CosmosRunConfiguration) {
+        val choices = KernelProject.choices(File(project.basePath.orEmpty()), configuration.kernel)
+        kernelCombo.model = DefaultComboBoxModel(choices.toTypedArray())
+        kernelCombo.selectedItem = configuration.kernel
         archCombo.selectedItem = configuration.arch
     }
 
     override fun applyEditorTo(configuration: CosmosRunConfiguration) {
+        configuration.kernel = kernelCombo.selectedItem as? KernelChoice ?: KernelChoice.FIRST_FOUND
         configuration.arch = archCombo.selectedItem as? String ?: ""
     }
 
     override fun createEditor(): JComponent = panel {
+        row("Kernel:") {
+            cell(kernelCombo)
+                .comment("The Cosmos menu and tool window follow the selected run configuration.")
+        }
         row("Architecture:") {
             cell(archCombo)
                 .comment("The kernel boots from output-&lt;arch&gt;; build it for that architecture first.")

@@ -1,5 +1,6 @@
 package com.cosmosos.rider
 
+import com.cosmosos.rider.util.KernelChoice
 import com.cosmosos.rider.util.KernelProject
 import com.cosmosos.rider.util.ProjectConfig
 import org.junit.Assert.assertEquals
@@ -56,6 +57,30 @@ class KernelProjectTest {
 
         val cs = write("K/K.csproj", csproj)
         assertEquals(cs, KernelProject.named(dir, "K"))
+    }
+
+    @Test
+    fun aRunConfigurationChoosesBetweenTwoKernels() {
+        val first = write("src/Alpha/Alpha.csproj", csproj)
+        write("src/App/App.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />\n")
+        val second = write("src/Beta/Beta.vbproj", VBPROJ)
+        val beta = KernelChoice.of(second)
+
+        val choices = KernelProject.choices(tmp.root, beta)
+
+        assertEquals(listOf(KernelChoice.FIRST_FOUND, KernelChoice.of(first), beta), choices)
+        assertEquals(first, KernelProject.find(tmp.root))
+        assertEquals(second, beta.projectFile())
+        assertNull(KernelChoice.FIRST_FOUND.projectFile())
+    }
+
+    @Test
+    fun aChosenKernelThatIsGoneStaysChosenAndFindsNothing() {
+        val alpha = KernelChoice.of(write("Alpha/Alpha.csproj", csproj))
+        val gone = KernelChoice.of(File(tmp.root, "Beta/Beta.csproj"))
+
+        assertEquals(listOf(KernelChoice.FIRST_FOUND, alpha, gone), KernelProject.choices(tmp.root, gone))
+        assertNull(gone.projectFile())
     }
 
     @Test

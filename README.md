@@ -43,6 +43,8 @@ Opening a Cosmos project adds a **Cosmos Kernel** run configuration, so the tool
 - Variables, Watches and Evaluate use GDB expressions; the NativeAOT pretty-printers render strings and arrays when GDB has Python.
 - The debug session gets **Kernel Threads**, **Kernel GC** and **Kernel Memory** tabs, read over QEMU's QMP socket without pausing the guest.
 
+With several kernels in the solution, the **Kernel** field of the run configuration chooses the one to boot; left on its default, it is the first one found, in folder name order. Add one run configuration per kernel to switch from the toolbar: the Cosmos menu and tool window follow the selected one.
+
 Stop ends QEMU and GDB together. QEMU's devices, memory and disks come from **Project Properties**.
 
 ## Testing

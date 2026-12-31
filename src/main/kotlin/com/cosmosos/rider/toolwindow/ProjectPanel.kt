@@ -2,6 +2,8 @@ package com.cosmosos.rider.toolwindow
 
 import com.cosmosos.rider.services.CosmosProjectListener
 import com.cosmosos.rider.services.CosmosProjectService
+import com.intellij.execution.RunManagerListener
+import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.Disposable
 import com.intellij.ide.DataManager
@@ -79,7 +81,15 @@ class ProjectPanel(private val project: Project, parent: Disposable) : JPanel(Bo
         add(header, BorderLayout.NORTH)
         add(JBScrollPane(list), BorderLayout.CENTER)
 
-        project.messageBus.connect(parent).subscribe(CosmosProjectService.TOPIC, CosmosProjectListener { refresh() })
+        val connection = project.messageBus.connect(parent)
+        connection.subscribe(CosmosProjectService.TOPIC, CosmosProjectListener { refresh() })
+        // The current run configuration decides which kernel this shows.
+        connection.subscribe(RunManagerListener.TOPIC, object : RunManagerListener {
+            override fun runConfigurationSelected(settings: RunnerAndConfigurationSettings?) = refresh()
+            override fun runConfigurationAdded(settings: RunnerAndConfigurationSettings) = refresh()
+            override fun runConfigurationRemoved(settings: RunnerAndConfigurationSettings) = refresh()
+            override fun runConfigurationChanged(settings: RunnerAndConfigurationSettings) = refresh()
+        })
         refresh()
     }
 
