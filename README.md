@@ -10,7 +10,7 @@ Available from the **Cosmos** menu, the **Cosmos** tool window and the Run/Debug
 - Build the kernel and run it in QEMU through `cosmos run`
 - Debug with GDB: C# breakpoints, stepping, call stack, variables, watches and evaluation
 - Live kernel diagnostics while debugging: threads, GC and memory (with a page map)
-- Edit project properties: kernel features, QEMU machine, devices (network card, keyboard, mouse, audio), disks and port forwards
+- Edit project properties: optimization of Debug builds, kernel features, QEMU machine, devices (network card, keyboard, mouse, audio), disks and port forwards
 - Run the Cosmos kernel test suites (in the Cosmos repository)
 - Check and install the toolchain (.NET SDK, Cosmos CLI, QEMU, GDB)
 - Clean build outputs
