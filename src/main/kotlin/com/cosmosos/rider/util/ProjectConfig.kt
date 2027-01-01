@@ -58,7 +58,8 @@ data class ProjectProperties(
     var enableStorage: Boolean = true,
     var enableFat: Boolean = true,
     var enableAudio: Boolean = true,
-    var gccFlags: String = "",
+    // CCCompilerFlags: replaces the SDK's default C flags; the target flags are always added.
+    var cCompilerFlags: String = "",
     var packages: List<PackageRef> = emptyList(),
     var qemu: QemuConfig = QemuConfig()
 )
@@ -377,7 +378,8 @@ object ProjectConfig {
             enableStorage = getProperty("CosmosEnableStorage") != "false",
             enableFat = getProperty("CosmosEnableFat") != "false",
             enableAudio = getProperty("CosmosEnableAudio") != "false",
-            gccFlags = getProperty("GCCCompilerFlags"),
+            // The dialog used to write GCCCompilerFlags, a name Cosmos no longer reads.
+            cCompilerFlags = getProperty("CCCompilerFlags").ifEmpty { getProperty("GCCCompilerFlags") },
             packages = packages,
             qemu = loadQemuConfig(projectDir, targetArch)
         )
@@ -416,8 +418,9 @@ object ProjectConfig {
 
         content = OptimizeSwitch.write(content, props.optimizeDebug)
 
-        if (props.gccFlags.isNotEmpty()) setProperty("GCCCompilerFlags", props.gccFlags)
-        else removeProperty("GCCCompilerFlags")
+        if (props.cCompilerFlags.isNotEmpty()) setProperty("CCCompilerFlags", props.cCompilerFlags)
+        else removeProperty("CCCompilerFlags")
+        removeProperty("GCCCompilerFlags")
 
         // Feature switches: enabled is the SDK default, so it's written as an
         // absent property; only a disabled feature gets an explicit "false".

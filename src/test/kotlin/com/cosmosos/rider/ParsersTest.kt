@@ -107,12 +107,31 @@ class ParsersTest {
         csproj.writeText("<Project>\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    <CosmosEnableTimer>false</CosmosEnableTimer>\n  </PropertyGroup>\n</Project>\n")
         val props = ProjectConfig.parseProjectProperties(csproj.path)
         assertEquals(false, props.enableTimer)
-        ProjectConfig.saveProjectProperties(csproj.path, props.copy(enableTimer = true, enableAudio = false, gccFlags = "-O2 \$(Extra)"))
+        ProjectConfig.saveProjectProperties(csproj.path, props.copy(enableTimer = true, enableAudio = false, cCompilerFlags = "-O2 \$(Extra)"))
         val content = csproj.readText()
         assertTrue(!content.contains("CosmosEnableTimer"))
         assertTrue(content.contains("<CosmosEnableAudio>false</CosmosEnableAudio>"))
-        assertTrue(content.contains("<GCCCompilerFlags>-O2 \$(Extra)</GCCCompilerFlags>"))
-        assertEquals("-O2 \$(Extra)", ProjectConfig.parseProjectProperties(csproj.path).gccFlags)
+        assertTrue(content.contains("<CCCompilerFlags>-O2 \$(Extra)</CCCompilerFlags>"))
+        assertEquals("-O2 \$(Extra)", ProjectConfig.parseProjectProperties(csproj.path).cCompilerFlags)
+    }
+
+    @Test
+    fun compilerFlagsMoveFromTheNameCosmosNoLongerReads() {
+        val csproj = File(tmp.newFolder(), "K.csproj")
+        fun save(properties: String): String {
+            csproj.writeText("<Project>\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    $properties\n  </PropertyGroup>\n</Project>\n")
+            ProjectConfig.saveProjectProperties(csproj.path, ProjectConfig.parseProjectProperties(csproj.path))
+            return csproj.readText()
+        }
+
+        val moved = save("<GCCCompilerFlags>-O2 -DFOO</GCCCompilerFlags>")
+        assertTrue(moved.contains("<CCCompilerFlags>-O2 -DFOO</CCCompilerFlags>"))
+        assertTrue(!moved.contains("GCCCompilerFlags"))
+
+        // With both names, the one Cosmos reads wins.
+        val both = save("<GCCCompilerFlags>-Os</GCCCompilerFlags>\n    <CCCompilerFlags>-O2 -DFOO</CCCompilerFlags>")
+        assertTrue(both.contains("<CCCompilerFlags>-O2 -DFOO</CCCompilerFlags>"))
+        assertTrue(!both.contains("-Os"))
     }
 
     @Test
