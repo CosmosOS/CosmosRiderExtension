@@ -86,6 +86,7 @@ class PropertiesDialog(
         setChoices(listOf(Choice("x64", "x64 (Intel/AMD 64-bit)"), Choice("arm64", "ARM64")), props.targetArch)
     }
     private val kernelClassField = JBTextField(props.kernelClass)
+    private val optimizeDebug = JBCheckBox("Optimize Debug builds", props.optimizeDebug)
 
     // Features
     private val interrupts = JBCheckBox("Interrupts", props.enableInterrupts)
@@ -207,6 +208,9 @@ class PropertiesDialog(
                 row("Kernel entry class:") {
                     cell(kernelClassField).align(AlignX.FILL)
                         .comment("Fully qualified class name (e.g., MyKernel.Kernel)")
+                }
+                row {
+                    cell(optimizeDebug).comment("Turn off to break in and step into short methods, which the optimizer inlines. The kernel then runs several times slower. Release builds stay optimized. Cosmos versions without CosmosOptimize ignore it")
                 }
             }
 
@@ -369,6 +373,7 @@ class PropertiesDialog(
             targetFramework = targetFrameworkCombo.value.ifEmpty { "net10.0" },
             targetArch = targetArchCombo.value.ifEmpty { "x64" },
             kernelClass = kernelClassField.text.trim(),
+            optimizeDebug = optimizeDebug.isSelected,
             enableInterrupts = interrupts.isSelected,
             enableTimer = timer.isSelected,
             enableKeyboard = keyboard.isSelected,

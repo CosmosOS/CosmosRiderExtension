@@ -44,6 +44,8 @@ data class ProjectProperties(
     var targetFramework: String = "net10.0",
     var targetArch: String = "x64",
     var kernelClass: String = "",
+    // CosmosOptimize, for Debug builds only: Release stays optimized.
+    var optimizeDebug: Boolean = true,
     var enableInterrupts: Boolean = true,
     var enableTimer: Boolean = true,
     var enableGraphics: Boolean = true,
@@ -362,6 +364,7 @@ object ProjectConfig {
             targetFramework = getProperty("TargetFramework").ifEmpty { "net10.0" },
             targetArch = targetArch,
             kernelClass = getProperty("CosmosKernelClass").ifEmpty { "$name.Kernel" },
+            optimizeDebug = OptimizeSwitch.read(content),
             enableInterrupts = getProperty("CosmosEnableInterrupts") != "false",
             enableTimer = getProperty("CosmosEnableTimer") != "false",
             enableGraphics = getProperty("CosmosEnableGraphics") != "false",
@@ -410,6 +413,8 @@ object ProjectConfig {
         saveTargetArch(file.parent, props.targetArch)
 
         if (props.kernelClass.isNotEmpty()) setProperty("CosmosKernelClass", props.kernelClass)
+
+        content = OptimizeSwitch.write(content, props.optimizeDebug)
 
         if (props.gccFlags.isNotEmpty()) setProperty("GCCCompilerFlags", props.gccFlags)
         else removeProperty("GCCCompilerFlags")
