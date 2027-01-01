@@ -103,7 +103,7 @@ class PropertiesDialog(
     private val uart = JBCheckBox("UART / Serial", props.enableUART)
 
     // Advanced
-    private val gccFlagsField = JBTextField(props.gccFlags).apply { emptyText.text = "Uses SDK defaults if empty" }
+    private val cCompilerFlagsField = JBTextField(props.cCompilerFlags).apply { emptyText.text = "Uses SDK defaults if empty" }
 
     // QEMU
     private val memoryCombo = ChoiceCombo()
@@ -244,7 +244,10 @@ class PropertiesDialog(
             }
 
             collapsibleGroup("Advanced") {
-                row("GCC compiler flags:") { cell(gccFlagsField).align(AlignX.FILL) }
+                row("C compiler flags:") {
+                    cell(cCompilerFlagsField).align(AlignX.FILL)
+                        .comment("Flags for all the C code of the kernel, the Cosmos packages' included. They replace the defaults (-O2 -fno-stack-protector -nostdinc -fno-builtin). The architecture's target flags are always added")
+                }
             }
 
             group("QEMU Configuration") {
@@ -386,7 +389,7 @@ class PropertiesDialog(
             enableAudio = audio.isSelected,
             enableGraphics = graphics.isSelected,
             enableUART = uart.isSelected,
-            gccFlags = gccFlagsField.text.trim(),
+            cCompilerFlags = cCompilerFlagsField.text.trim(),
             qemu = currentQemu()
         )
         try {
